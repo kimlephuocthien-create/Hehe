@@ -1,0 +1,199 @@
+// ===== BASIC SETUP =====
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000, 5, 20);
+
+const camera = new THREE.PerspectiveCamera(
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  1000
+);
+
+camera.position.z = 5;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// ===== LIGHT =====
+const light = new THREE.PointLight(0xff4fd8, 2);
+light.position.set(5, 5, 5);
+scene.add(light);
+
+// ===== LOAD IMAGES =====
+// 👉 thay bằng ảnh của mày
+const images = [
+  "assets/images/1.jpg",
+  "assets/images/2.jpg",
+  "assets/images/3.jpg",
+  "assets/images/4.jpg",
+];
+
+// ===== SPHERE GROUP =====
+const sphereGroup = new THREE.Group();
+scene.add(sphereGroup);
+
+const radius = 2;
+
+// Fibonacci sphere distribution (QUAN TRỌNG)
+function createSphereImages() {
+  const count = images.length;
+
+  for (let i = 0; i < count; i++) {
+    const texture = new THREE.TextureLoader().load(images[i]);
+
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+    });
+
+    const sprite = new THREE.Sprite(material);
+
+    // Fibonacci sphere
+    const phi = Math.acos(-1 + (2 * i) / count);
+    const theta = Math.sqrt(count * Math.PI) * phi;
+
+    sprite.position.x = radius * Math.cos(theta) * Math.sin(phi);
+    sprite.position.y = radius * Math.sin(theta) * Math.sin(phi);
+    sprite.position.z = radius * Math.cos(phi);
+
+    const scale = 0.8 + Math.random() * 0.4;
+    sprite.scale.set(scale, scale, 1);
+
+    sphereGroup.add(sprite);
+  }
+}
+
+createSphereImages();
+
+// ===== SPHERE ROTATION =====
+let autoRotate = true;
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (autoRotate) {
+    sphereGroup.rotation.y += 0.002;
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ===== CLICK EVENT (CRACK → RAIN) =====
+let state = "sphere";
+
+window.addEventListener("click", () => {
+  if (state === "sphere") {
+    triggerCrack();
+  }
+});
+
+// ===== CRACK EFFECT (simple fake glow) =====
+function triggerCrack() {
+  autoRotate = false;
+
+  sphereGroup.children.forEach((s) => {
+    s.material.opacity = 0.6;
+    s.scale.multiplyScalar(1.1);
+  });
+
+  setTimeout(() => {
+    document.getElementById("startRain").style.display = "block";
+  }, 800);
+
+  state = "cracked";
+}
+
+// ===== RAIN SYSTEM =====
+const rainGroup = new THREE.Group();
+scene.add(rainGroup);
+
+let rainActive = false;
+let rainCount = 0;
+const maxRain = 80;
+
+function spawnRainImage() {
+  const img = images[Math.floor(Math.random() * images.length)];
+  const tex = new THREE.TextureLoader().load(img);
+
+  const mat = new THREE.SpriteMaterial({ map: tex });
+  const sprite = new THREE.Sprite(mat);
+
+  sprite.position.x = (Math.random() - 0.5) * 10;
+  sprite.position.y = 6;
+  sprite.position.z = (Math.random() - 0.5) * 5;
+
+  const s = 0.5 + Math.random();
+  sprite.scale.set(s, s, 1);
+
+  rainGroup.add(sprite);
+}
+
+function startRain() {
+  rainActive = true;
+  document.getElementById("startRain").style.display = "none";
+}
+
+// button
+document.getElementById("startRain").addEventListener("click", () => {
+  startRain();
+});
+
+// ===== UPDATE LOOP =====
+function updateRain() {
+  if (!rainActive) return;
+
+  if (rainCount < maxRain) {
+    spawnRainImage();
+    rainCount++;
+  }
+
+  rainGroup.children.forEach((r) => {
+    r.position.y -= 0.03;
+
+    // stop zone (NGƯỠNG DỪNG)
+    if (r.position.y < -2) {
+      r.position.y = -2;
+    }
+  });
+
+  // STOP CONDITION
+  if (rainCount >= maxRain) {
+    rainActive = false;
+    showMessage();
+  }
+}
+
+// ===== MESSAGE =====
+function showMessage() {
+  const text = document.getElementById("overlayText");
+
+  text.innerHTML = `
+    Chúc bé 1/6 vui vẻ 💖<br><br>
+    Ăn ngon ngủ ngon 🌸<br><br>
+    Cảm ơn bé vì đã xuất hiện 💗<br><br>
+    aiii lớppp duu ><  
+  `;
+
+  text.style.opacity = 1;
+}
+
+// ===== LOOP EXTEND =====
+function loop() {
+  requestAnimationFrame(loop);
+
+  updateRain();
+
+  renderer.render(scene, camera);
+}
+
+loop();
+
+// ===== RESIZE =====
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
